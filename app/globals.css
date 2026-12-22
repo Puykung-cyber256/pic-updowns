@@ -47,6 +47,15 @@ a:hover { color: var(--teal-dark); }
   display: flex; align-items: center; justify-content: center; color: #fff;
 }
 .brand-name { font-weight: 700; font-size: 20px; letter-spacing: -0.2px; }
+.brand-24 {
+  display: inline-block; margin-left: 5px; padding: 1px 8px 2px;
+  border-radius: 9px; vertical-align: 3px; line-height: 1.5;
+  font-weight: 800; font-size: 0.68em; letter-spacing: .4px; color: #fff;
+  background: linear-gradient(120deg, var(--teal), var(--green) 48%, var(--gold));
+  box-shadow: 0 2px 7px rgba(14,140,158,.30);
+}
+@keyframes brand24Pop { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+.brand-24 { animation: brand24Pop 2.6s ease-in-out infinite; }
 
 .search {
   flex: 999 1 260px; min-width: 0; display: flex; align-items: center; gap: 10px;

@@ -16,7 +16,7 @@ const grotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "DriveHub",
+  title: "DriveHub 24",
   description: "คลังไฟล์ส่วนตัว + ดาวน์โหลดเอกสารสาธารณะ บน Google Drive",
 };
 

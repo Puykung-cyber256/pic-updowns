@@ -46,7 +46,7 @@ export default function LoginPage() {
                 <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="#fff" strokeWidth="1.8" strokeLinejoin="round" />
               </svg>
             </span>
-            <span className="grotesk" style={{ fontWeight: 700, fontSize: 22 }}>DriveHub</span>
+            <span className="grotesk" style={{ fontWeight: 700, fontSize: 22 }}>DriveHub<span className="brand-24">24</span></span>
           </div>
           <div>
             <h1 style={{ margin: "0 0 10px", fontSize: 30, lineHeight: 1.25, letterSpacing: "-.3px" }}>มุมมองเจ้าของ</h1>

@@ -71,6 +71,34 @@ export async function getFile(id: string): Promise<DriveFile> {
   return res.data as DriveFile;
 }
 
+/**
+ * Breadcrumb trail of folders from the top category down to `folderId`
+ * (inclusive), stopping at the configured root. Returns [] for the root
+ * itself. Walks up via each folder's parent, capped to avoid loops.
+ */
+export async function folderTrail(folderId: string): Promise<DriveFile[]> {
+  if (!folderId || folderId === ROOT_FOLDER_ID) return [];
+  const drive = getDrive();
+  const trail: DriveFile[] = [];
+  let currentId: string | undefined = folderId;
+  for (let i = 0; i < 12 && currentId && currentId !== ROOT_FOLDER_ID; i++) {
+    try {
+      const res = await drive.files.get({
+        fileId: currentId,
+        fields: "id,name,mimeType,parents",
+      });
+      const f = res.data;
+      trail.unshift({ id: f.id!, name: f.name!, mimeType: f.mimeType! });
+      const parent = f.parents?.[0];
+      if (!parent || parent === ROOT_FOLDER_ID) break;
+      currentId = parent;
+    } catch {
+      break;
+    }
+  }
+  return trail;
+}
+
 export async function downloadFile(id: string): Promise<Readable> {
   const drive = getDrive();
   const res = await drive.files.get(

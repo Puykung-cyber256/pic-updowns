@@ -2,6 +2,7 @@ import Link from "next/link";
 import {
   listCategories,
   listChildren,
+  folderTrail,
   ROOT_FOLDER_ID,
   type DriveFile,
 } from "@/lib/drive";
@@ -16,22 +17,31 @@ export default async function Home({
   searchParams: { cat?: string };
 }) {
   let categories: DriveFile[] = [];
+  let subFolders: DriveFile[] = [];
   let files: DriveFile[] = [];
+  let trail: DriveFile[] = [];
   let activeId = "";
-  let activeName = "เอกสาร";
+  let activeName = "เอกสารทั้งหมด";
   let error: string | null = null;
 
   try {
     categories = await listCategories();
     activeId = searchParams.cat || categories[0]?.id || ROOT_FOLDER_ID;
-    activeName =
-      categories.find((c) => c.id === activeId)?.name || "เอกสารทั้งหมด";
     const children = await listChildren(activeId);
-    // Public view: documents only. Images stay private.
+    // Sub-folders are browsable; files shown are documents only (images stay private).
+    subFolders = children.filter((f) => isFolder(f.mimeType));
     files = children.filter((f) => !isFolder(f.mimeType) && !isImage(f.mimeType));
+    trail = await folderTrail(activeId);
+    activeName =
+      trail[trail.length - 1]?.name ||
+      categories.find((c) => c.id === activeId)?.name ||
+      "เอกสารทั้งหมด";
   } catch (e) {
     error = (e as Error).message;
   }
+
+  // Highlight the top-level category in the sidebar even when drilled into a subfolder.
+  const topId = trail[0]?.id || activeId;
 
   return (
     <>
@@ -42,7 +52,7 @@ export default async function Home({
               <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="#fff" strokeWidth="1.8" strokeLinejoin="round" />
             </svg>
           </span>
-          <span className="brand-name grotesk">DriveHub</span>
+          <span className="brand-name grotesk">DriveHub<span className="brand-24">24</span></span>
           <span className="chip chip-green" style={{ marginLeft: 4 }}>File Download</span>
         </div>
         <div className="search">
@@ -52,7 +62,7 @@ export default async function Home({
           </svg>
           <input type="text" placeholder="ค้นหาไฟล์ที่ดาวน์โหลดได้…" aria-label="ค้นหาไฟล์" />
         </div>
-        <Link href="/login" className="btn-ghost">เข้าสู่ระบบเจ้าของ</Link>
+        <Link href="/login" className="btn-ghost">Admin Login</Link>
       </header>
 
       {error ? (
@@ -70,10 +80,10 @@ export default async function Home({
                 <span className="muted" style={{ padding: "8px 12px", fontSize: 14 }}>ยังไม่มีหมวดหมู่</span>
               )}
               {categories.map((c) => (
-                <Link key={c.id} href={`/?cat=${c.id}`} className={`cat${c.id === activeId ? " active" : ""}`}>
+                <Link key={c.id} href={`/?cat=${c.id}`} className={`cat${c.id === topId ? " active" : ""}`}>
                   <span className="cat-ic">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <path d="M4 7a2 2 0 0 1 2-2h3l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" stroke={c.id === activeId ? "#0e8c9e" : "#6e7b7c"} strokeWidth="1.7" />
+                      <path d="M4 7a2 2 0 0 1 2-2h3l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" stroke={c.id === topId ? "#0e8c9e" : "#6e7b7c"} strokeWidth="1.7" />
                     </svg>
                   </span>
                   <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
@@ -92,16 +102,47 @@ export default async function Home({
           </aside>
 
           <main className="content">
+            {trail.length > 1 && (
+              <nav
+                aria-label="breadcrumb"
+                style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, margin: "0 0 10px", fontSize: 13 }}
+              >
+                {trail.map((f, i) => (
+                  <span key={f.id} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    {i > 0 && <span style={{ color: "#9aa7a8" }}>/</span>}
+                    {i === trail.length - 1 ? (
+                      <span style={{ color: "#1a2b2c", fontWeight: 600 }}>{f.name}</span>
+                    ) : (
+                      <Link href={`/?cat=${f.id}`} style={{ color: "#0e8c9e", textDecoration: "none" }}>{f.name}</Link>
+                    )}
+                  </span>
+                ))}
+              </nav>
+            )}
             <h1 style={{ margin: "0 0 4px", fontSize: 22, letterSpacing: "-.2px" }}>{activeName}</h1>
             <p className="muted" style={{ margin: "0 0 20px", fontSize: 14 }}>
               ไฟล์สาธารณะที่ทุกคนดาวน์โหลดได้ — ไม่ต้องเข้าสู่ระบบ
             </p>
 
-            {files.length === 0 ? (
-              <div className="card" style={{ padding: 28, textAlign: "center" }}>
-                <p className="muted" style={{ margin: 0 }}>ยังไม่มีไฟล์เอกสารในหมวดนี้</p>
+            {subFolders.length > 0 && (
+              <div className="card" style={{ marginBottom: 16 }}>
+                {subFolders.map((d) => (
+                  <Link key={d.id} href={`/?cat=${d.id}`} className="row" style={{ textDecoration: "none", color: "inherit" }}>
+                    <span style={{ flex: 1, display: "flex", alignItems: "center", gap: 11, minWidth: 0 }}>
+                      <FolderIcon />
+                      <span style={{ fontWeight: 600, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</span>
+                    </span>
+                    <span className="muted" style={{ flex: "0 0 90px", fontSize: 12 }}>โฟลเดอร์</span>
+                    <span className="muted" style={{ flex: "0 0 90px", fontSize: 12 }}></span>
+                    <span style={{ flex: "0 0 132px", display: "flex", justifyContent: "flex-end", paddingRight: 8 }}>
+                      <ChevronIcon />
+                    </span>
+                  </Link>
+                ))}
               </div>
-            ) : (
+            )}
+
+            {files.length > 0 && (
               <div className="card">
                 {files.map((f) => (
                   <div key={f.id} className="row">
@@ -118,6 +159,12 @@ export default async function Home({
                     </span>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {subFolders.length === 0 && files.length === 0 && (
+              <div className="card" style={{ padding: 28, textAlign: "center" }}>
+                <p className="muted" style={{ margin: 0 }}>ยังไม่มีไฟล์หรือโฟลเดอร์ในหมวดนี้</p>
               </div>
             )}
           </main>
@@ -159,6 +206,22 @@ function FileIcon() {
         <path d="M14 3v5h5" stroke="#0e8c9e" strokeWidth="1.6" />
       </svg>
     </span>
+  );
+}
+function FolderIcon() {
+  return (
+    <span style={{ width: 34, height: 34, borderRadius: 8, background: "#fdf3d9", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M4 7a2 2 0 0 1 2-2h3l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" stroke="#c2951f" strokeWidth="1.6" />
+      </svg>
+    </span>
+  );
+}
+function ChevronIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="m9 6 6 6-6 6" stroke="#9aa7a8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 function DownloadIcon() {
