@@ -236,3 +236,59 @@ export async function trashInboxFile(fileId: string): Promise<void> {
 export function isPublicImage(file: Pick<DriveFile, "mimeType" | "appProperties">): boolean {
   return isImage(file.mimeType) && file.appProperties?.public === "1";
 }
+
+/**
+ * All folder ids that belong to the app: the root and its descendants,
+ * EXCLUDING the inbox subtree (so pending uploads never surface in search).
+ * Capped in depth and count to stay cheap.
+ */
+async function appFolderIds(): Promise<Set<string>> {
+  const drive = getDrive();
+  const ids = new Set<string>([ROOT_FOLDER_ID]);
+  let frontier: string[] = [ROOT_FOLDER_ID];
+  for (let depth = 0; depth < 8 && frontier.length && ids.size < 500; depth++) {
+    const next: string[] = [];
+    for (const pid of frontier) {
+      const res = await drive.files.list({
+        q: `'${pid}' in parents and mimeType='${FOLDER_MIME}' and trashed=false`,
+        fields: "files(id,name)",
+        pageSize: 200,
+      });
+      for (const f of res.data.files ?? []) {
+        if (!f.id || ids.has(f.id) || f.name === INBOX_NAME) continue;
+        ids.add(f.id);
+        next.push(f.id);
+      }
+    }
+    frontier = next;
+  }
+  return ids;
+}
+
+/**
+ * Search files and folders by name across the whole app (every category and
+ * nested folder), scoped to the app's folders so nothing outside the root —
+ * or in the inbox — can leak. Callers apply the public/private filter.
+ */
+export async function searchFiles(term: string): Promise<DriveFile[]> {
+  const t = term.trim();
+  if (!t) return [];
+  const drive = getDrive();
+  const allowed = await appFolderIds();
+  const res = await drive.files.list({
+    q: `name contains '${esc(t)}' and trashed=false`,
+    fields: "files(id,name,mimeType,size,modifiedTime,appProperties,parents)",
+    orderBy: "folder,name",
+    pageSize: 100,
+  });
+  return (res.data.files ?? [])
+    .filter((f) => (f.parents ?? []).some((p) => allowed.has(p)))
+    .map((f) => ({
+      id: f.id!,
+      name: f.name!,
+      mimeType: f.mimeType!,
+      size: f.size,
+      modifiedTime: f.modifiedTime,
+      appProperties: f.appProperties,
+    }));
+}

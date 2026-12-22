@@ -117,9 +117,16 @@ export default function UploadForm({ token }: { token: string }) {
 
         {phase === "invalid" && (
           <div style={{ textAlign: "center" }}>
-            <div style={{ fontSize: 40, marginBottom: 8 }}>⏳</div>
-            <h2 style={{ margin: "0 0 6px", fontSize: 19 }}>ลิงก์หมดอายุหรือไม่ถูกต้อง</h2>
-            <p className="muted" style={{ margin: 0 }}>ขอให้ Admin สร้างลิงก์อัปโหลดใหม่ แล้วเปิดลิงก์นั้นอีกครั้ง</p>
+            <div style={{ fontSize: 40, marginBottom: 8 }}>🔒</div>
+            <h2 style={{ margin: "0 0 6px", fontSize: 19 }}>
+              {token ? "ลิงก์หมดอายุหรือไม่ถูกต้อง" : "ต้องมีลิงก์อัปโหลดจาก Admin ก่อน"}
+            </h2>
+            <p className="muted" style={{ margin: "0 0 16px" }}>
+              {token
+                ? "ขอให้ Admin สร้างลิงก์/QR ใหม่ แล้วเปิดลิงก์นั้นอีกครั้ง"
+                : "หน้านี้อัปโหลดได้เฉพาะเมื่อ Admin สร้างลิงก์/QR ให้ — กรุณาขอลิงก์จาก Admin"}
+            </p>
+            <a className="btn" href="/login" style={{ padding: "9px 16px", textDecoration: "none" }}>ไปหน้า Admin Login</a>
           </div>
         )}
 

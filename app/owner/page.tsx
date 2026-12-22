@@ -5,6 +5,7 @@ import { authOptions, isOwnerEmail } from "@/lib/auth";
 import {
   listCategories,
   listChildren,
+  searchFiles,
   ROOT_FOLDER_ID,
   type DriveFile,
 } from "@/lib/drive";
@@ -19,13 +20,14 @@ export const dynamic = "force-dynamic";
 export default async function OwnerPage({
   searchParams,
 }: {
-  searchParams: { cat?: string };
+  searchParams: { cat?: string; q?: string };
 }) {
   const session = await getServerSession(authOptions);
   if (!isOwnerEmail(session?.user?.email)) {
     redirect("/login");
   }
 
+  const q = (searchParams.q || "").trim();
   let categories: DriveFile[] = [];
   let folders: DriveFile[] = [];
   let files: DriveFile[] = [];
@@ -35,11 +37,18 @@ export default async function OwnerPage({
 
   try {
     categories = await listCategories();
-    activeId = searchParams.cat || categories[0]?.id || ROOT_FOLDER_ID;
-    activeName = categories.find((c) => c.id === activeId)?.name || "คลังไฟล์";
-    const children = await listChildren(activeId);
-    folders = children.filter((f) => isFolder(f.mimeType));
-    files = children.filter((f) => !isFolder(f.mimeType));
+    if (q) {
+      // Admin search across the whole library (sees every file, images included).
+      const results = await searchFiles(q);
+      folders = results.filter((f) => isFolder(f.mimeType));
+      files = results.filter((f) => !isFolder(f.mimeType));
+    } else {
+      activeId = searchParams.cat || categories[0]?.id || ROOT_FOLDER_ID;
+      activeName = categories.find((c) => c.id === activeId)?.name || "คลังไฟล์";
+      const children = await listChildren(activeId);
+      folders = children.filter((f) => isFolder(f.mimeType));
+      files = children.filter((f) => !isFolder(f.mimeType));
+    }
   } catch (e) {
     error = (e as Error).message;
   }
@@ -55,13 +64,13 @@ export default async function OwnerPage({
           </span>
           <span className="brand-name grotesk">DriveHub<span className="brand-24">24</span></span>
         </div>
-        <div className="search">
+        <form className="search" action="/owner" role="search">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <circle cx="11" cy="11" r="7" stroke="#6e7b7c" strokeWidth="1.8" />
             <path d="m20 20-3.2-3.2" stroke="#6e7b7c" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
-          <input type="text" placeholder="ค้นหาไฟล์หรือโฟลเดอร์…" aria-label="ค้นหาไฟล์" />
-        </div>
+          <input type="text" name="q" defaultValue={q} placeholder="ค้นหาไฟล์ทั้งคลัง…" aria-label="ค้นหาไฟล์" />
+        </form>
         <span className="chip chip-teal">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" stroke="#0e8c9e" strokeWidth="1.7" />
@@ -120,32 +129,50 @@ export default async function OwnerPage({
           </aside>
 
           <main className="content">
-            <UploadLink />
-            <Inbox />
+            {!q && (
+              <>
+                <UploadLink />
+                <Inbox />
+              </>
+            )}
 
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 18, fontSize: 15 }} className="muted">
-              <span>คลังไฟล์</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 6 6-6 6" stroke="#bdb7a4" strokeWidth="1.8" strokeLinecap="round" /></svg>
-              <span style={{ color: "var(--ink)", fontWeight: 700, fontSize: 18 }}>{activeName}</span>
-            </div>
+            {q ? (
+              <div style={{ marginBottom: 18 }}>
+                <h2 style={{ margin: "0 0 4px", fontSize: 19 }}>ผลการค้นหา “{q}”</h2>
+                <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>
+                  พบ {folders.length + files.length} รายการในทั้งคลัง ·{" "}
+                  <Link href="/owner" style={{ color: "#0e8c9e", textDecoration: "none" }}>ล้างการค้นหา</Link>
+                </p>
+              </div>
+            ) : (
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 18, fontSize: 15 }} className="muted">
+                <span>คลังไฟล์</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 6 6-6 6" stroke="#bdb7a4" strokeWidth="1.8" strokeLinecap="round" /></svg>
+                <span style={{ color: "var(--ink)", fontWeight: 700, fontSize: 18 }}>{activeName}</span>
+              </div>
+            )}
 
-            <p className="muted2" style={{ margin: "0 0 12px", fontSize: 13, fontWeight: 700, letterSpacing: ".4px" }}>โฟลเดอร์</p>
-            <div className="grid" style={{ marginBottom: 26 }}>
-              {folders.map((f) => (
-                <Link key={f.id} href={`/owner?cat=${f.id}`} className="card filecard" style={{ display: "flex", alignItems: "center", gap: 12, padding: 14 }}>
-                  <span style={{ width: 38, height: 38, borderRadius: 10, background: "var(--teal-soft)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h3l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" stroke="#0e8c9e" strokeWidth="1.7" /></svg>
-                  </span>
-                  <span style={{ fontWeight: 600, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span>
-                </Link>
-              ))}
-              <NewFolder parentId={activeId} />
-            </div>
+            {(folders.length > 0 || !q) && (
+              <>
+                <p className="muted2" style={{ margin: "0 0 12px", fontSize: 13, fontWeight: 700, letterSpacing: ".4px" }}>โฟลเดอร์</p>
+                <div className="grid" style={{ marginBottom: 26 }}>
+                  {folders.map((f) => (
+                    <Link key={f.id} href={`/owner?cat=${f.id}`} className="card filecard" style={{ display: "flex", alignItems: "center", gap: 12, padding: 14 }}>
+                      <span style={{ width: 38, height: 38, borderRadius: 10, background: "var(--teal-soft)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h3l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" stroke="#0e8c9e" strokeWidth="1.7" /></svg>
+                      </span>
+                      <span style={{ fontWeight: 600, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span>
+                    </Link>
+                  ))}
+                  {!q && <NewFolder parentId={activeId} />}
+                </div>
+              </>
+            )}
 
             <p className="muted2" style={{ margin: "0 0 12px", fontSize: 13, fontWeight: 700, letterSpacing: ".4px" }}>ไฟล์</p>
             {files.length === 0 ? (
               <div className="card" style={{ padding: 28, textAlign: "center" }}>
-                <p className="muted" style={{ margin: 0 }}>ยังไม่มีไฟล์ในหมวดนี้</p>
+                <p className="muted" style={{ margin: 0 }}>{q ? "ไม่พบไฟล์ที่ตรงกับคำค้น" : "ยังไม่มีไฟล์ในหมวดนี้"}</p>
               </div>
             ) : (
               <div className="grid">

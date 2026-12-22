@@ -3,6 +3,7 @@ import {
   listCategories,
   listChildren,
   folderTrail,
+  searchFiles,
   ROOT_FOLDER_ID,
   type DriveFile,
 } from "@/lib/drive";
@@ -14,8 +15,9 @@ export const dynamic = "force-dynamic";
 export default async function Home({
   searchParams,
 }: {
-  searchParams: { cat?: string };
+  searchParams: { cat?: string; q?: string };
 }) {
+  const q = (searchParams.q || "").trim();
   let categories: DriveFile[] = [];
   let subFolders: DriveFile[] = [];
   let files: DriveFile[] = [];
@@ -24,23 +26,28 @@ export default async function Home({
   let activeName = "เอกสารทั้งหมด";
   let error: string | null = null;
 
+  // Documents are public; images only when the Admin has published them (public=1).
+  const onlyPublic = (f: DriveFile) =>
+    !isFolder(f.mimeType) && (!isImage(f.mimeType) || f.appProperties?.public === "1");
+
   try {
     categories = await listCategories();
-    activeId = searchParams.cat || categories[0]?.id || ROOT_FOLDER_ID;
-    const children = await listChildren(activeId);
-    // Sub-folders are browsable; files shown are documents only (images stay private).
-    subFolders = children.filter((f) => isFolder(f.mimeType));
-    // Documents are public; images only when the Admin has published them (public=1).
-    files = children.filter(
-      (f) =>
-        !isFolder(f.mimeType) &&
-        (!isImage(f.mimeType) || f.appProperties?.public === "1")
-    );
-    trail = await folderTrail(activeId);
-    activeName =
-      trail[trail.length - 1]?.name ||
-      categories.find((c) => c.id === activeId)?.name ||
-      "เอกสารทั้งหมด";
+    if (q) {
+      // Search the whole library; show matching folders + public files only.
+      const results = await searchFiles(q);
+      subFolders = results.filter((f) => isFolder(f.mimeType));
+      files = results.filter(onlyPublic);
+    } else {
+      activeId = searchParams.cat || categories[0]?.id || ROOT_FOLDER_ID;
+      const children = await listChildren(activeId);
+      subFolders = children.filter((f) => isFolder(f.mimeType));
+      files = children.filter(onlyPublic);
+      trail = await folderTrail(activeId);
+      activeName =
+        trail[trail.length - 1]?.name ||
+        categories.find((c) => c.id === activeId)?.name ||
+        "เอกสารทั้งหมด";
+    }
   } catch (e) {
     error = (e as Error).message;
   }
@@ -60,13 +67,14 @@ export default async function Home({
           <span className="brand-name grotesk">DriveHub<span className="brand-24">24</span></span>
           <span className="chip chip-green" style={{ marginLeft: 4 }}>File Download</span>
         </div>
-        <div className="search">
+        <form className="search" action="/" role="search">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <circle cx="11" cy="11" r="7" stroke="#6e7b7c" strokeWidth="1.8" />
             <path d="m20 20-3.2-3.2" stroke="#6e7b7c" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
-          <input type="text" placeholder="ค้นหาไฟล์ที่ดาวน์โหลดได้…" aria-label="ค้นหาไฟล์" />
-        </div>
+          <input type="text" name="q" defaultValue={q} placeholder="ค้นหาไฟล์ทั้งคลัง…" aria-label="ค้นหาไฟล์" />
+        </form>
+        <Link href="/u" className="btn-ghost" title="สำหรับ Admin — ต้องมีลิงก์/QR ที่สร้างไว้">Upload</Link>
         <Link href="/login" className="btn-ghost">Admin Login</Link>
       </header>
 
@@ -107,27 +115,39 @@ export default async function Home({
           </aside>
 
           <main className="content">
-            {trail.length > 1 && (
-              <nav
-                aria-label="breadcrumb"
-                style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, margin: "0 0 10px", fontSize: 13 }}
-              >
-                {trail.map((f, i) => (
-                  <span key={f.id} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                    {i > 0 && <span style={{ color: "#9aa7a8" }}>/</span>}
-                    {i === trail.length - 1 ? (
-                      <span style={{ color: "#1a2b2c", fontWeight: 600 }}>{f.name}</span>
-                    ) : (
-                      <Link href={`/?cat=${f.id}`} style={{ color: "#0e8c9e", textDecoration: "none" }}>{f.name}</Link>
-                    )}
-                  </span>
-                ))}
-              </nav>
+            {q ? (
+              <div style={{ margin: "0 0 20px" }}>
+                <h1 style={{ margin: "0 0 4px", fontSize: 22, letterSpacing: "-.2px" }}>ผลการค้นหา “{q}”</h1>
+                <p className="muted" style={{ margin: 0, fontSize: 14 }}>
+                  พบ {subFolders.length + files.length} รายการในทั้งคลัง ·{" "}
+                  <Link href="/" style={{ color: "#0e8c9e", textDecoration: "none" }}>ล้างการค้นหา</Link>
+                </p>
+              </div>
+            ) : (
+              <>
+                {trail.length > 1 && (
+                  <nav
+                    aria-label="breadcrumb"
+                    style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, margin: "0 0 10px", fontSize: 13 }}
+                  >
+                    {trail.map((f, i) => (
+                      <span key={f.id} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        {i > 0 && <span style={{ color: "#9aa7a8" }}>/</span>}
+                        {i === trail.length - 1 ? (
+                          <span style={{ color: "#1a2b2c", fontWeight: 600 }}>{f.name}</span>
+                        ) : (
+                          <Link href={`/?cat=${f.id}`} style={{ color: "#0e8c9e", textDecoration: "none" }}>{f.name}</Link>
+                        )}
+                      </span>
+                    ))}
+                  </nav>
+                )}
+                <h1 style={{ margin: "0 0 4px", fontSize: 22, letterSpacing: "-.2px" }}>{activeName}</h1>
+                <p className="muted" style={{ margin: "0 0 20px", fontSize: 14 }}>
+                  ไฟล์สาธารณะที่ทุกคนดาวน์โหลดได้ — ไม่ต้องเข้าสู่ระบบ
+                </p>
+              </>
             )}
-            <h1 style={{ margin: "0 0 4px", fontSize: 22, letterSpacing: "-.2px" }}>{activeName}</h1>
-            <p className="muted" style={{ margin: "0 0 20px", fontSize: 14 }}>
-              ไฟล์สาธารณะที่ทุกคนดาวน์โหลดได้ — ไม่ต้องเข้าสู่ระบบ
-            </p>
 
             {subFolders.length > 0 && (
               <div className="card" style={{ marginBottom: 16 }}>
@@ -169,7 +189,9 @@ export default async function Home({
 
             {subFolders.length === 0 && files.length === 0 && (
               <div className="card" style={{ padding: 28, textAlign: "center" }}>
-                <p className="muted" style={{ margin: 0 }}>ยังไม่มีไฟล์หรือโฟลเดอร์ในหมวดนี้</p>
+                <p className="muted" style={{ margin: 0 }}>
+                  {q ? `ไม่พบรายการที่ตรงกับ “${q}”` : "ยังไม่มีไฟล์หรือโฟลเดอร์ในหมวดนี้"}
+                </p>
               </div>
             )}
           </main>
