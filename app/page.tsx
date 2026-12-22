@@ -1,0 +1,170 @@
+import Link from "next/link";
+import {
+  listCategories,
+  listChildren,
+  ROOT_FOLDER_ID,
+  type DriveFile,
+} from "@/lib/drive";
+import { isImage, isFolder } from "@/lib/visibility";
+import { fmtSize, fmtDate } from "@/lib/format";
+
+export const dynamic = "force-dynamic";
+
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: { cat?: string };
+}) {
+  let categories: DriveFile[] = [];
+  let files: DriveFile[] = [];
+  let activeId = "";
+  let activeName = "เอกสาร";
+  let error: string | null = null;
+
+  try {
+    categories = await listCategories();
+    activeId = searchParams.cat || categories[0]?.id || ROOT_FOLDER_ID;
+    activeName =
+      categories.find((c) => c.id === activeId)?.name || "เอกสารทั้งหมด";
+    const children = await listChildren(activeId);
+    // Public view: documents only. Images stay private.
+    files = children.filter((f) => !isFolder(f.mimeType) && !isImage(f.mimeType));
+  } catch (e) {
+    error = (e as Error).message;
+  }
+
+  return (
+    <>
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" stroke="#fff" strokeWidth="1.8" strokeLinejoin="round" />
+            </svg>
+          </span>
+          <span className="brand-name grotesk">DriveHub</span>
+          <span className="chip chip-green" style={{ marginLeft: 4 }}>สาธารณะ</span>
+        </div>
+        <div className="search">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" stroke="#6e7b7c" strokeWidth="1.8" />
+            <path d="m20 20-3.2-3.2" stroke="#6e7b7c" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+          <input type="text" placeholder="ค้นหาไฟล์ที่ดาวน์โหลดได้…" aria-label="ค้นหาไฟล์" />
+        </div>
+        <Link href="/login" className="btn-ghost">เข้าสู่ระบบเจ้าของ</Link>
+      </header>
+
+      {error ? (
+        <div className="content">
+          <SetupNotice error={error} />
+        </div>
+      ) : (
+        <div className="layout">
+          <aside className="sidebar">
+            <p className="muted2" style={{ margin: "0 0 10px 6px", fontSize: 12, fontWeight: 700, letterSpacing: ".6px", textTransform: "uppercase" }}>
+              หมวดหมู่ที่เปิดให้โหลด
+            </p>
+            <nav style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+              {categories.length === 0 && (
+                <span className="muted" style={{ padding: "8px 12px", fontSize: 14 }}>ยังไม่มีหมวดหมู่</span>
+              )}
+              {categories.map((c) => (
+                <Link key={c.id} href={`/?cat=${c.id}`} className={`cat${c.id === activeId ? " active" : ""}`}>
+                  <span className="cat-ic">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M4 7a2 2 0 0 1 2-2h3l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7Z" stroke={c.id === activeId ? "#0e8c9e" : "#6e7b7c"} strokeWidth="1.7" />
+                    </svg>
+                  </span>
+                  <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
+                </Link>
+              ))}
+            </nav>
+
+            <div style={{ marginTop: 24, padding: 15, borderRadius: 14, background: "var(--gold-soft)", border: "1px solid var(--gold-border)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, fontSize: 13, color: "var(--gold-dark)", marginBottom: 6 }}>
+                <LockIcon color="#c2951f" /> รูปภาพเป็นส่วนตัว
+              </div>
+              <p style={{ margin: 0, fontSize: 12, color: "#9a7d2e", lineHeight: 1.55 }}>
+                รูปที่อัปโหลดจะไม่แสดงที่นี่ — เจ้าของต้องเข้าสู่ระบบจึงจะเห็น
+              </p>
+            </div>
+          </aside>
+
+          <main className="content">
+            <h1 style={{ margin: "0 0 4px", fontSize: 22, letterSpacing: "-.2px" }}>{activeName}</h1>
+            <p className="muted" style={{ margin: "0 0 20px", fontSize: 14 }}>
+              ไฟล์สาธารณะที่ทุกคนดาวน์โหลดได้ — ไม่ต้องเข้าสู่ระบบ
+            </p>
+
+            {files.length === 0 ? (
+              <div className="card" style={{ padding: 28, textAlign: "center" }}>
+                <p className="muted" style={{ margin: 0 }}>ยังไม่มีไฟล์เอกสารในหมวดนี้</p>
+              </div>
+            ) : (
+              <div className="card">
+                {files.map((f) => (
+                  <div key={f.id} className="row">
+                    <span style={{ flex: 1, display: "flex", alignItems: "center", gap: 11, minWidth: 0 }}>
+                      <FileIcon />
+                      <span style={{ fontWeight: 600, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.name}</span>
+                    </span>
+                    <span className="muted" style={{ flex: "0 0 90px", fontSize: 12 }}>{fmtSize(f.size)}</span>
+                    <span className="muted" style={{ flex: "0 0 90px", fontSize: 12 }}>{fmtDate(f.modifiedTime)}</span>
+                    <span style={{ flex: "0 0 132px" }}>
+                      <a className="btn" href={`/api/download/${f.id}`} style={{ padding: "8px 14px", fontSize: 13 }}>
+                        <DownloadIcon /> ดาวน์โหลด
+                      </a>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </main>
+        </div>
+      )}
+    </>
+  );
+}
+
+function SetupNotice({ error }: { error: string }) {
+  return (
+    <div className="notice">
+      <h2>ยังตั้งค่าไม่เสร็จ</h2>
+      <p className="muted" style={{ marginTop: 0 }}>{error}</p>
+      <p>ทำตามขั้นตอนใน <code>README.md</code> เพื่อเชื่อม Google Drive:</p>
+      <ol>
+        <li>คัดลอก <code>.env.example</code> เป็น <code>.env.local</code></li>
+        <li>สร้าง OAuth client ที่ Google Cloud Console แล้วเติม <code>GOOGLE_CLIENT_ID / SECRET</code></li>
+        <li>รัน <code>npm run get-token</code> เพื่อรับ <code>GOOGLE_REFRESH_TOKEN</code></li>
+        <li>ใส่ <code>OWNER_EMAILS</code> และ (ถ้าใช้ LINE) ค่า LINE ต่าง ๆ</li>
+      </ol>
+    </div>
+  );
+}
+
+function LockIcon({ color = "#c2951f" }: { color?: string }) {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="5" y="10" width="14" height="10" rx="2" stroke={color} strokeWidth="1.8" />
+      <path d="M8 10V7a4 4 0 0 1 8 0v3" stroke={color} strokeWidth="1.8" />
+    </svg>
+  );
+}
+function FileIcon() {
+  return (
+    <span style={{ width: 34, height: 34, borderRadius: 8, background: "#e1f1f2", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" stroke="#0e8c9e" strokeWidth="1.6" />
+        <path d="M14 3v5h5" stroke="#0e8c9e" strokeWidth="1.6" />
+      </svg>
+    </span>
+  );
+}
+function DownloadIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}

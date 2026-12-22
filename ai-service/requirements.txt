@@ -1,0 +1,10 @@
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30
+pydantic>=2.7
+python-dotenv>=1.0
+httpx>=0.27
+# --- เพิ่มตอนต่อโมเดลจริง (ตัวอย่าง) ---
+# pillow>=10.0          # เปิด/แปลงรูป
+# pytesseract>=0.3      # OCR (ต้องติดตั้ง tesseract แยก)
+# transformers>=4.44    # โมเดล vision เช่น BLIP/CLIP
+# torch>=2.3            # backend ของ transformers
