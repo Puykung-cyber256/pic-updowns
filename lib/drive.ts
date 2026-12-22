@@ -81,20 +81,23 @@ export async function folderTrail(folderId: string): Promise<DriveFile[]> {
   const drive = getDrive();
   const trail: DriveFile[] = [];
   let currentId: string | undefined = folderId;
-  for (let i = 0; i < 12 && currentId && currentId !== ROOT_FOLDER_ID; i++) {
+  for (let i = 0; i < 12; i++) {
+    if (!currentId || currentId === ROOT_FOLDER_ID) break;
+    const fileId: string = currentId;
+    let f: drive_v3.Schema$File;
     try {
       const res = await drive.files.get({
-        fileId: currentId,
+        fileId,
         fields: "id,name,mimeType,parents",
       });
-      const f = res.data;
-      trail.unshift({ id: f.id!, name: f.name!, mimeType: f.mimeType! });
-      const parent = f.parents?.[0];
-      if (!parent || parent === ROOT_FOLDER_ID) break;
-      currentId = parent;
+      f = res.data;
     } catch {
       break;
     }
+    trail.unshift({ id: f.id!, name: f.name!, mimeType: f.mimeType! });
+    const parent: string | undefined = f.parents?.[0] ?? undefined;
+    if (!parent || parent === ROOT_FOLDER_ID) break;
+    currentId = parent;
   }
   return trail;
 }
