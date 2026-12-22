@@ -43,7 +43,7 @@ export default async function Home({
             </svg>
           </span>
           <span className="brand-name grotesk">DriveHub</span>
-          <span className="chip chip-green" style={{ marginLeft: 4 }}>สาธารณะ</span>
+          <span className="chip chip-green" style={{ marginLeft: 4 }}>File Download</span>
         </div>
         <div className="search">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
