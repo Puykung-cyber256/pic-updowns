@@ -30,7 +30,12 @@ export default async function Home({
     const children = await listChildren(activeId);
     // Sub-folders are browsable; files shown are documents only (images stay private).
     subFolders = children.filter((f) => isFolder(f.mimeType));
-    files = children.filter((f) => !isFolder(f.mimeType) && !isImage(f.mimeType));
+    // Documents are public; images only when the Admin has published them (public=1).
+    files = children.filter(
+      (f) =>
+        !isFolder(f.mimeType) &&
+        (!isImage(f.mimeType) || f.appProperties?.public === "1")
+    );
     trail = await folderTrail(activeId);
     activeName =
       trail[trail.length - 1]?.name ||
@@ -93,10 +98,10 @@ export default async function Home({
 
             <div style={{ marginTop: 24, padding: 15, borderRadius: 14, background: "var(--gold-soft)", border: "1px solid var(--gold-border)" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600, fontSize: 13, color: "var(--gold-dark)", marginBottom: 6 }}>
-                <LockIcon color="#c2951f" /> รูปภาพเป็นส่วนตัว
+                <LockIcon color="#c2951f" /> รูปเป็นส่วนตัวโดยปริยาย
               </div>
               <p style={{ margin: 0, fontSize: 12, color: "#9a7d2e", lineHeight: 1.55 }}>
-                รูปที่อัปโหลดจะไม่แสดงที่นี่ — เจ้าของต้องเข้าสู่ระบบจึงจะเห็น
+                เอกสารทุกไฟล์โหลดได้ — ส่วนรูปจะแสดงที่นี่เฉพาะที่ Admin กดเผยแพร่แล้วเท่านั้น
               </p>
             </div>
           </aside>

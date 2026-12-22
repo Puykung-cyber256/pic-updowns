@@ -49,7 +49,7 @@ export default function LoginPage() {
             <span className="grotesk" style={{ fontWeight: 700, fontSize: 22 }}>DriveHub<span className="brand-24">24</span></span>
           </div>
           <div>
-            <h1 style={{ margin: "0 0 10px", fontSize: 30, lineHeight: 1.25, letterSpacing: "-.3px" }}>มุมมองเจ้าของ</h1>
+            <h1 style={{ margin: "0 0 10px", fontSize: 30, lineHeight: 1.25, letterSpacing: "-.3px" }}>มุมมอง Admin</h1>
             <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6, color: "rgba(255,255,255,.9)" }}>
               เข้าสู่ระบบเพื่อดู <b>รูปภาพส่วนตัว</b> และจัดการไฟล์ทั้งหมด — รูปจะเห็นได้เฉพาะตรงนี้เท่านั้น
             </p>
@@ -61,7 +61,7 @@ export default function LoginPage() {
 
         {/* Sign in panel */}
         <div style={{ flex: "1 1 380px", minWidth: 0, padding: "48px 44px", display: "flex", flexDirection: "column", justifyContent: "center" }}>
-          <span className="chip chip-gold" style={{ alignSelf: "flex-start", marginBottom: 18 }}>เฉพาะเจ้าของ</span>
+          <span className="chip chip-gold" style={{ alignSelf: "flex-start", marginBottom: 18 }}>เฉพาะ Admin</span>
           <h2 style={{ margin: "0 0 6px", fontSize: 24, letterSpacing: "-.2px" }}>เข้าสู่ระบบ</h2>
           <p className="muted" style={{ margin: "0 0 26px", fontSize: 14, lineHeight: 1.6 }}>
             ใช้บัญชี Google เจ้าของ Drive เพื่อดูรูปและไฟล์ทั้งหมด

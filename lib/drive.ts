@@ -1,6 +1,6 @@
 import { google, type drive_v3 } from "googleapis";
 import { Readable } from "node:stream";
-import { FOLDER_MIME } from "@/lib/visibility";
+import { FOLDER_MIME, isImage } from "@/lib/visibility";
 
 /**
  * A single OAuth2 client authenticated as the Drive OWNER via a long-lived
@@ -35,11 +35,19 @@ export type DriveFile = {
   size?: string | null;
   modifiedTime?: string | null;
   thumbnailLink?: string | null;
+  appProperties?: Record<string, string> | null;
 };
+
+/**
+ * Inbox folder (under the root) that holds uploads from the public /u page
+ * until the Admin publishes them. It is deliberately excluded from the public
+ * category list so pending files are never shown before review.
+ */
+export const INBOX_NAME = "📥 inbox-รอตรวจ (อย่าลบ)";
 
 const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 
-/** Category folders = subfolders directly under the root folder. */
+/** Category folders = subfolders directly under the root folder (inbox hidden). */
 export async function listCategories(): Promise<DriveFile[]> {
   const drive = getDrive();
   const res = await drive.files.list({
@@ -48,14 +56,14 @@ export async function listCategories(): Promise<DriveFile[]> {
     orderBy: "name",
     pageSize: 200,
   });
-  return (res.data.files ?? []) as DriveFile[];
+  return (res.data.files ?? []).filter((f) => f.name !== INBOX_NAME) as DriveFile[];
 }
 
 export async function listChildren(folderId: string): Promise<DriveFile[]> {
   const drive = getDrive();
   const res = await drive.files.list({
     q: `'${folderId}' in parents and trashed=false`,
-    fields: "files(id,name,mimeType,size,modifiedTime,thumbnailLink)",
+    fields: "files(id,name,mimeType,size,modifiedTime,thumbnailLink,appProperties)",
     orderBy: "folder,modifiedTime desc",
     pageSize: 500,
   });
@@ -66,7 +74,7 @@ export async function getFile(id: string): Promise<DriveFile> {
   const drive = getDrive();
   const res = await drive.files.get({
     fileId: id,
-    fields: "id,name,mimeType,size,modifiedTime",
+    fields: "id,name,mimeType,size,modifiedTime,appProperties",
   });
   return res.data as DriveFile;
 }
@@ -137,12 +145,94 @@ export async function uploadFile(opts: {
   mimeType: string;
   body: Readable;
   parentId: string;
+  appProperties?: Record<string, string>;
 }): Promise<DriveFile & { webViewLink?: string | null }> {
   const drive = getDrive();
   const res = await drive.files.create({
-    requestBody: { name: opts.name, parents: [opts.parentId] },
+    requestBody: {
+      name: opts.name,
+      parents: [opts.parentId],
+      ...(opts.appProperties ? { appProperties: opts.appProperties } : {}),
+    },
     media: { mimeType: opts.mimeType, body: opts.body },
     fields: "id,name,mimeType,webViewLink",
   });
   return res.data as DriveFile & { webViewLink?: string | null };
+}
+
+/** The inbox folder id (created on first use), under the root folder. */
+export async function getInboxFolderId(): Promise<string> {
+  const f = await ensureFolder(INBOX_NAME, ROOT_FOLDER_ID);
+  return f.id;
+}
+
+export type InboxFile = DriveFile & {
+  pendingFor?: string | null;
+  pendingForName?: string | null;
+};
+
+/** Files currently waiting in the inbox, newest first. */
+export async function listInbox(): Promise<InboxFile[]> {
+  const drive = getDrive();
+  const inbox = await getInboxFolderId();
+  const res = await drive.files.list({
+    q: `'${inbox}' in parents and trashed=false`,
+    fields: "files(id,name,mimeType,size,modifiedTime,appProperties)",
+    orderBy: "modifiedTime desc",
+    pageSize: 200,
+  });
+  return (res.data.files ?? []).map((f) => ({
+    id: f.id!,
+    name: f.name!,
+    mimeType: f.mimeType!,
+    size: f.size,
+    modifiedTime: f.modifiedTime,
+    appProperties: f.appProperties,
+    pendingFor: f.appProperties?.pendingFor ?? null,
+    pendingForName: f.appProperties?.pendingForName ?? null,
+  }));
+}
+
+/**
+ * Publish an inbox file: move it from the inbox into the category it was
+ * tagged for. Images get a public=1 marker so the download gate serves them.
+ */
+export async function publishInboxFile(fileId: string): Promise<void> {
+  const drive = getDrive();
+  const inbox = await getInboxFolderId();
+  const meta = await drive.files.get({
+    fileId,
+    fields: "id,mimeType,appProperties,parents",
+  });
+  const dest = meta.data.appProperties?.pendingFor;
+  if (!dest) throw new Error("ไฟล์นี้ไม่มีหมวดปลายทาง");
+  const inInbox = (meta.data.parents ?? []).includes(inbox);
+  if (!inInbox) throw new Error("ไฟล์นี้ไม่ได้อยู่ในกล่องรอตรวจ");
+
+  const appProperties: Record<string, string> = {};
+  if (isImage(meta.data.mimeType)) appProperties.public = "1";
+
+  await drive.files.update({
+    fileId,
+    addParents: dest,
+    removeParents: inbox,
+    requestBody: Object.keys(appProperties).length ? { appProperties } : {},
+    fields: "id",
+  });
+}
+
+/** Trash an inbox file (owner can restore from Drive trash). Inbox-only. */
+export async function trashInboxFile(fileId: string): Promise<void> {
+  const drive = getDrive();
+  const inbox = await getInboxFolderId();
+  const meta = await drive.files.get({ fileId, fields: "id,parents" });
+  if (!(meta.data.parents ?? []).includes(inbox)) {
+    throw new Error("ไฟล์นี้ไม่ได้อยู่ในกล่องรอตรวจ");
+  }
+  await drive.files.update({ fileId, requestBody: { trashed: true }, fields: "id" });
+}
+
+/** True for an image that the Admin has published to the public page. */
+export function isPublicImage(file: Pick<DriveFile, "mimeType" | "appProperties">): boolean {
+  return isImage(file.mimeType) && file.appProperties?.public === "1";
 }

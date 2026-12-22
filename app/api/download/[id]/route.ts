@@ -19,8 +19,9 @@ export async function GET(
     return new NextResponse("ไม่พบไฟล์", { status: 404 });
   }
 
-  // Privacy gate: images are owner-only.
-  if (isImage(meta.mimeType)) {
+  // Privacy gate: images are owner-only, unless the Admin has published them
+  // (public=1), in which case anyone may view/download them.
+  if (isImage(meta.mimeType) && meta.appProperties?.public !== "1") {
     const session = await getServerSession(authOptions);
     if (!isOwnerEmail(session?.user?.email)) {
       return new NextResponse("ไฟล์นี้เป็นส่วนตัว", { status: 403 });

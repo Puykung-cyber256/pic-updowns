@@ -11,6 +11,8 @@ import {
 import { isImage, isFolder } from "@/lib/visibility";
 import { fmtSize, fmtDate } from "@/lib/format";
 import NewFolder from "./NewFolder";
+import UploadLink from "./UploadLink";
+import Inbox from "./Inbox";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +67,7 @@ export default async function OwnerPage({
             <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" stroke="#0e8c9e" strokeWidth="1.7" />
             <circle cx="12" cy="12" r="2.6" stroke="#0e8c9e" strokeWidth="1.7" />
           </svg>
-          มุมมองเจ้าของ
+          มุมมอง Admin
         </span>
         <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 4px 4px 12px", border: "1px solid var(--border)", borderRadius: 999 }}>
           <span style={{ fontSize: 13, color: "var(--text2)", fontWeight: 600, maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -118,6 +120,9 @@ export default async function OwnerPage({
           </aside>
 
           <main className="content">
+            <UploadLink />
+            <Inbox />
+
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 18, fontSize: 15 }} className="muted">
               <span>คลังไฟล์</span>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 6 6 6-6 6" stroke="#bdb7a4" strokeWidth="1.8" strokeLinecap="round" /></svg>
