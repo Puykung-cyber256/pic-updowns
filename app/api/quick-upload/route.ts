@@ -7,6 +7,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_FILES = 6;
+// Vercel caps a serverless request body at ~4.5MB; guard the combined size.
+const MAX_TOTAL_BYTES = Math.floor(4.5 * 1024 * 1024);
 
 // Public, gated by a valid upload token. Files land in the inbox tagged with
 // the chosen destination category; the Admin publishes them later.
@@ -34,6 +36,10 @@ export async function POST(req: NextRequest) {
   }
   if (files.length > MAX_FILES) {
     return NextResponse.json({ error: `อัปได้สูงสุด ${MAX_FILES} ไฟล์ต่อครั้ง` }, { status: 400 });
+  }
+  const totalBytes = files.reduce((n, f) => n + f.size, 0);
+  if (totalBytes > MAX_TOTAL_BYTES) {
+    return NextResponse.json({ error: "ไฟล์รวมเกิน 4.5MB ต่อครั้ง กรุณาแบ่งอัปหลายครั้ง" }, { status: 413 });
   }
 
   try {

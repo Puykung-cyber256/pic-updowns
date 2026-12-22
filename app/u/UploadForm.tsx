@@ -4,6 +4,13 @@ import { useEffect, useRef, useState } from "react";
 
 type Cat = { id: string; name: string };
 const MAX_FILES = 6;
+// Vercel caps a serverless request body at ~4.5MB, so limit the combined size.
+const MAX_TOTAL_BYTES = Math.floor(4.5 * 1024 * 1024);
+const MAX_TOTAL_LABEL = "4.5MB";
+
+function totalSize(files: File[]): number {
+  return files.reduce((n, f) => n + f.size, 0);
+}
 
 export default function UploadForm({ token }: { token: string }) {
   const [phase, setPhase] = useState<"loading" | "invalid" | "ready" | "uploading" | "done">("loading");
@@ -40,11 +47,13 @@ export default function UploadForm({ token }: { token: string }) {
 
   function pickFiles(list: FileList | null) {
     setErr(null);
-    const arr = list ? Array.from(list) : [];
+    let arr = list ? Array.from(list) : [];
     if (arr.length > MAX_FILES) {
       setErr(`เลือกได้สูงสุด ${MAX_FILES} ไฟล์ต่อครั้ง`);
-      setFiles(arr.slice(0, MAX_FILES));
-      return;
+      arr = arr.slice(0, MAX_FILES);
+    }
+    if (totalSize(arr) > MAX_TOTAL_BYTES) {
+      setErr(`ไฟล์รวมเกิน ${MAX_TOTAL_LABEL} ต่อครั้ง — กรุณาลดจำนวนหรือแบ่งอัปหลายครั้ง`);
     }
     setFiles(arr);
   }
@@ -57,6 +66,10 @@ export default function UploadForm({ token }: { token: string }) {
     }
     if (files.length === 0) {
       setErr("กรุณาเลือกไฟล์อย่างน้อย 1 ไฟล์");
+      return;
+    }
+    if (totalSize(files) > MAX_TOTAL_BYTES) {
+      setErr(`ไฟล์รวมเกิน ${MAX_TOTAL_LABEL} ต่อครั้ง — กรุณาลดจำนวนหรือแบ่งอัปหลายครั้ง`);
       return;
     }
     setPhase("uploading");
@@ -125,7 +138,7 @@ export default function UploadForm({ token }: { token: string }) {
           <>
             <h1 style={{ margin: "0 0 4px", fontSize: 20 }}>อัปโหลดไฟล์</h1>
             <p className="muted" style={{ margin: "0 0 18px", fontSize: 13.5 }}>
-              เลือกหมวดปลายทางและไฟล์ที่ต้องการ (สูงสุด {MAX_FILES} ไฟล์) ไฟล์จะเข้ากล่องรอตรวจก่อน
+              เลือกหมวดปลายทางและไฟล์ที่ต้องการ (สูงสุด {MAX_FILES} ไฟล์ รวมไม่เกิน {MAX_TOTAL_LABEL}) ไฟล์จะเข้ากล่องรอตรวจก่อน
             </p>
 
             <label style={{ display: "block", fontSize: 13, fontWeight: 700, marginBottom: 6 }}>หมวดปลายทาง</label>
@@ -155,6 +168,9 @@ export default function UploadForm({ token }: { token: string }) {
                 {files.map((f, i) => (
                   <li key={i} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>• {f.name}</li>
                 ))}
+                <li style={{ marginTop: 4, fontWeight: 700, color: totalSize(files) > MAX_TOTAL_BYTES ? "#c0392b" : "var(--text2)" }}>
+                  รวม {(totalSize(files) / 1024 / 1024).toFixed(2)}MB / {MAX_TOTAL_LABEL}
+                </li>
               </ul>
             )}
 
@@ -163,7 +179,7 @@ export default function UploadForm({ token }: { token: string }) {
             <button
               className="btn"
               onClick={submit}
-              disabled={phase === "uploading"}
+              disabled={phase === "uploading" || totalSize(files) > MAX_TOTAL_BYTES}
               style={{ width: "100%", padding: "12px", fontSize: 15 }}
             >
               {phase === "uploading" ? "กำลังอัปโหลด…" : `อัปโหลด ${files.length ? `(${files.length})` : ""}`}
