@@ -12,6 +12,8 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+// Image download + Drive upload can take a while; give it room past the 10s default.
+export const maxDuration = 60;
 
 // LINE verifies the endpoint with a POST, so always answer 200 quickly.
 export async function POST(req: NextRequest) {
