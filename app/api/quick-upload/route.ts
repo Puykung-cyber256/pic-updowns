@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Readable } from "node:stream";
-import { listCategories, uploadFile, getInboxFolderId } from "@/lib/drive";
+import { listCategories, uploadFile, getInboxFolderId, isUploadWindowOpen } from "@/lib/drive";
 import { verifyUploadToken } from "@/lib/upload-token";
 
 export const runtime = "nodejs";
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   }
 
   const token = (form.get("t") as string) || req.nextUrl.searchParams.get("t");
-  if (!verifyUploadToken(token)) {
+  if (!verifyUploadToken(token) && !(await isUploadWindowOpen())) {
     return NextResponse.json({ error: "ลิงก์หมดอายุหรือไม่ถูกต้อง" }, { status: 401 });
   }
 

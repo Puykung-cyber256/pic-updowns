@@ -13,11 +13,14 @@ export default function UploadLink() {
   const [expiresAt, setExpiresAt] = useState(0);
   const [copied, setCopied] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [closing, setClosing] = useState(false);
+  const [closed, setClosed] = useState(false);
 
   async function create() {
     setBusy(true);
     setErr(null);
     setCopied(false);
+    setClosed(false);
     try {
       const res = await fetch("/api/upload-link", {
         method: "POST",
@@ -46,6 +49,31 @@ export default function UploadLink() {
       setTimeout(() => setCopied(false), 1800);
     } catch {
       /* ignore */
+    }
+  }
+
+  async function closeWindow() {
+    setClosing(true);
+    setErr(null);
+    try {
+      const res = await fetch("/api/upload-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "close" }),
+      });
+      if (!res.ok) {
+        const j = await res.json().catch(() => ({}));
+        setErr(j.error || "ปิดรับอัปโหลดไม่สำเร็จ");
+        return;
+      }
+      setUrl("");
+      setQr("");
+      setExpiresAt(0);
+      setClosed(true);
+    } catch {
+      setErr("ปิดรับอัปโหลดไม่สำเร็จ");
+    } finally {
+      setClosing(false);
     }
   }
 
@@ -101,10 +129,23 @@ export default function UploadLink() {
               </button>
             </div>
             <p className="muted2" style={{ margin: "8px 0 0", fontSize: 12 }}>
-              หมดอายุเวลา {expiryText} · สแกน QR หรือเปิดลิงก์บนเครื่องปลายทาง
+              หมดอายุเวลา {expiryText} · ระหว่างนี้หน้า <b>/u</b> เปิดรับอัปโหลดได้เลย (สแกน QR, เปิดลิงก์ หรือกดปุ่ม Upload หน้าสาธารณะ)
             </p>
+            <button
+              onClick={closeWindow}
+              disabled={closing}
+              style={{ marginTop: 10, padding: "7px 13px", fontSize: 12.5, borderRadius: 999, border: "1px solid #e4c3c3", background: "#fff", color: "#c0392b", cursor: "pointer" }}
+            >
+              {closing ? "กำลังปิด…" : "ปิดรับอัปโหลดตอนนี้"}
+            </button>
           </div>
         </div>
+      )}
+
+      {closed && (
+        <p style={{ margin: "12px 0 0", fontSize: 13, color: "var(--green-dark)" }}>
+          ✅ ปิดรับอัปโหลดแล้ว — หน้า /u จะใช้ไม่ได้จนกว่าจะสร้างลิงก์ใหม่
+        </p>
       )}
     </div>
   );

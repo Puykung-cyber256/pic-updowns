@@ -238,6 +238,34 @@ export function isPublicImage(file: Pick<DriveFile, "mimeType" | "appProperties"
 }
 
 /**
+ * Upload "window": while open, the public /u page accepts uploads without a
+ * token in the URL. The expiry is stored on the inbox folder so it persists
+ * and is shared across serverless instances. Opening a link sets it; it
+ * closes automatically at expiry, or when the Admin clears it.
+ */
+export async function setUploadWindow(expiresAt: number): Promise<void> {
+  const drive = getDrive();
+  const inbox = await getInboxFolderId();
+  await drive.files.update({
+    fileId: inbox,
+    requestBody: { appProperties: { windowExp: String(Math.max(0, Math.floor(expiresAt))) } },
+    fields: "id",
+  });
+}
+
+export async function getUploadWindowExp(): Promise<number> {
+  const drive = getDrive();
+  const inbox = await getInboxFolderId();
+  const res = await drive.files.get({ fileId: inbox, fields: "appProperties" });
+  const v = Number(res.data.appProperties?.windowExp || 0);
+  return Number.isFinite(v) ? v : 0;
+}
+
+export async function isUploadWindowOpen(): Promise<boolean> {
+  return (await getUploadWindowExp()) > Date.now();
+}
+
+/**
  * All folder ids that belong to the app: the root and its descendants,
  * EXCLUDING the inbox subtree (so pending uploads never surface in search).
  * Capped in depth and count to stay cheap.

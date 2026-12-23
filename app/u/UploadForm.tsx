@@ -23,13 +23,11 @@ export default function UploadForm({ token }: { token: string }) {
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!token) {
-      setPhase("invalid");
-      return;
-    }
+    // Works with a token in the URL, or with no token while an upload window
+    // is open (the server decides). Only "invalid" when neither applies.
     (async () => {
       try {
-        const res = await fetch(`/api/quick-categories?t=${encodeURIComponent(token)}`);
+        const res = await fetch(`/api/quick-categories${token ? `?t=${encodeURIComponent(token)}` : ""}`);
         if (!res.ok) {
           setPhase("invalid");
           return;
