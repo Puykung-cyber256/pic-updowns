@@ -87,6 +87,16 @@ async function handleEvent(event: LineEvent, ownerId?: string) {
     return;
   }
 
+  // TEMP debug: report the owner-gate state the live server actually sees.
+  if (msg.type === "text" && /^\/debug$/i.test((msg.text || "").trim())) {
+    await reply(
+      `you = ${userId || "(none)"}\n` +
+        `env = ${ownerId || "(ว่าง/ไม่ได้ตั้ง)"}\n` +
+        `match = ${!!ownerId && userId === ownerId}`
+    );
+    return;
+  }
+
   // Private bot: once LINE_OWNER_USER_ID is set, only the owner is served.
   if (ownerId && userId !== ownerId) {
     await reply("ขออภัยครับ ระบบนี้ใช้งานส่วนตัว");
