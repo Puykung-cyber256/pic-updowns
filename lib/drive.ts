@@ -197,7 +197,7 @@ export async function listInbox(): Promise<InboxFile[]> {
  * Publish an inbox file: move it from the inbox into the category it was
  * tagged for. Images get a public=1 marker so the download gate serves them.
  */
-export async function publishInboxFile(fileId: string): Promise<void> {
+export async function publishInboxFile(fileId: string, makePublic = true): Promise<void> {
   const drive = getDrive();
   const inbox = await getInboxFolderId();
   const meta = await drive.files.get({
@@ -209,8 +209,10 @@ export async function publishInboxFile(fileId: string): Promise<void> {
   const inInbox = (meta.data.parents ?? []).includes(inbox);
   if (!inInbox) throw new Error("ไฟล์นี้ไม่ได้อยู่ในกล่องรอตรวจ");
 
+  // Images carry an explicit public flag; keeping it private ("0") moves the
+  // image into its category but keeps the download gate owner-only.
   const appProperties: Record<string, string> = {};
-  if (isImage(meta.data.mimeType)) appProperties.public = "1";
+  if (isImage(meta.data.mimeType)) appProperties.public = makePublic ? "1" : "0";
 
   await drive.files.update({
     fileId,
@@ -235,6 +237,80 @@ export async function trashInboxFile(fileId: string): Promise<void> {
 /** True for an image that the Admin has published to the public page. */
 export function isPublicImage(file: Pick<DriveFile, "mimeType" | "appProperties">): boolean {
   return isImage(file.mimeType) && file.appProperties?.public === "1";
+}
+
+/**
+ * Flip a file between public (served by the download gate / shown on the public
+ * page) and private (owner-only). Only images are gated, but the flag is safe
+ * to set on anything.
+ */
+export async function setFilePublic(fileId: string, makePublic: boolean): Promise<void> {
+  const drive = getDrive();
+  await drive.files.update({
+    fileId,
+    requestBody: { appProperties: { public: makePublic ? "1" : "0" } },
+    fields: "id",
+  });
+}
+
+/** Move a file into another folder, removing it from its current folder(s). */
+export async function moveFile(fileId: string, destId: string): Promise<void> {
+  const drive = getDrive();
+  const dest = await drive.files.get({ fileId: destId, fields: "id,mimeType" });
+  if (dest.data.mimeType !== FOLDER_MIME) throw new Error("ปลายทางไม่ใช่โฟลเดอร์");
+  const meta = await drive.files.get({ fileId, fields: "parents" });
+  const parents = (meta.data.parents ?? []).join(",");
+  await drive.files.update({
+    fileId,
+    addParents: destId,
+    ...(parents ? { removeParents: parents } : {}),
+    fields: "id",
+  });
+}
+
+/**
+ * Every app folder (root's descendants, inbox excluded) with a readable path
+ * label like "ใบเบิก › 2024", for the "move to folder" picker.
+ */
+export async function listAllFolders(): Promise<{ id: string; name: string; path: string }[]> {
+  const drive = getDrive();
+  type Node = { id: string; name: string; parent: string };
+  const nodes: Node[] = [];
+  const seen = new Set<string>([ROOT_FOLDER_ID]);
+  let frontier: string[] = [ROOT_FOLDER_ID];
+  for (let depth = 0; depth < 8 && frontier.length && nodes.length < 500; depth++) {
+    const next: string[] = [];
+    for (const pid of frontier) {
+      const res = await drive.files.list({
+        q: `'${pid}' in parents and mimeType='${FOLDER_MIME}' and trashed=false`,
+        fields: "files(id,name)",
+        orderBy: "name",
+        pageSize: 200,
+      });
+      for (const f of res.data.files ?? []) {
+        if (!f.id || seen.has(f.id) || f.name === INBOX_NAME) continue;
+        seen.add(f.id);
+        nodes.push({ id: f.id, name: f.name!, parent: pid });
+        next.push(f.id);
+      }
+    }
+    frontier = next;
+  }
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const pathOf = (n: Node): string => {
+    const parts = [n.name];
+    let p: string | undefined = n.parent;
+    for (let i = 0; i < 12 && p && p !== ROOT_FOLDER_ID; i++) {
+      const pn = byId.get(p);
+      if (!pn) break;
+      parts.unshift(pn.name);
+      p = pn.parent;
+    }
+    return parts.join(" › ");
+  };
+  return nodes
+    .map((n) => ({ id: n.id, name: n.name, path: pathOf(n) }))
+    .sort((a, b) => a.path.localeCompare(b.path, "th"));
 }
 
 /**

@@ -6,6 +6,7 @@ import {
   listCategories,
   listChildren,
   searchFiles,
+  isPublicImage,
   ROOT_FOLDER_ID,
   type DriveFile,
 } from "@/lib/drive";
@@ -14,6 +15,7 @@ import { fmtSize, fmtDate } from "@/lib/format";
 import NewFolder from "./NewFolder";
 import UploadLink from "./UploadLink";
 import Inbox from "./Inbox";
+import FileActions from "./FileActions";
 
 export const dynamic = "force-dynamic";
 
@@ -178,6 +180,7 @@ export default async function OwnerPage({
               <div className="grid">
                 {files.map((f) => {
                   const img = isImage(f.mimeType);
+                  const pub = img ? isPublicImage(f) : true;
                   return (
                     <article key={f.id} className="card filecard">
                       <a href={`/api/download/${f.id}`} target="_blank" rel="noreferrer" style={{ display: "block" }}>
@@ -191,7 +194,7 @@ export default async function OwnerPage({
                               <path d="M14 3v5h5" stroke="#d97b57" strokeWidth="1.6" />
                             </svg>
                           )}
-                          {img ? (
+                          {img && !pub ? (
                             <span className="badge badge-gold"><LockIcon color="#fff" small /> ส่วนตัว</span>
                           ) : (
                             <span className="badge badge-green"><GlobeIcon color="#fff" small /> สาธารณะ</span>
@@ -206,6 +209,7 @@ export default async function OwnerPage({
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14" stroke="#0e8c9e" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
                           </a>
                         </div>
+                        <FileActions fileId={f.id} isImage={img} isPublic={pub} />
                       </div>
                     </article>
                   );

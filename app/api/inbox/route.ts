@@ -37,7 +37,9 @@ export async function POST(req: NextRequest) {
   }
   try {
     if (action === "publish") {
-      await publishInboxFile(fileId);
+      // Images default to public; pass public:false to keep them private.
+      const makePublic = body?.public !== false;
+      await publishInboxFile(fileId, makePublic);
     } else {
       await trashInboxFile(fileId);
     }

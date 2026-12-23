@@ -40,7 +40,7 @@ export default function Inbox() {
     load();
   }, [load]);
 
-  async function act(fileId: string, action: "publish" | "delete") {
+  async function act(fileId: string, action: "publish" | "delete", pub = true) {
     if (action === "delete" && !confirm("ลบไฟล์นี้ออกจากกล่องรอตรวจ? (ย้ายไปถังขยะ Drive)")) return;
     setBusyId(fileId);
     setErr(null);
@@ -48,7 +48,7 @@ export default function Inbox() {
       const res = await fetch("/api/inbox", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fileId, action }),
+        body: JSON.stringify({ fileId, action, ...(action === "publish" ? { public: pub } : {}) }),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -93,12 +93,23 @@ export default function Inbox() {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 600, fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.name}</div>
                   <div className="muted2" style={{ fontSize: 12 }}>
-                    → {it.pendingForName || "ไม่ระบุหมวด"} · {img ? "รูป (จะเป็นสาธารณะเมื่อเผยแพร่)" : "เอกสาร"}
+                    → {it.pendingForName || "ไม่ระบุหมวด"} · {img ? "รูป (เลือกสาธารณะ/ส่วนตัวตอนเผยแพร่)" : "เอกสาร"}
                   </div>
                 </div>
-                <button className="btn" onClick={() => act(it.id, "publish")} disabled={busyId === it.id} style={{ padding: "7px 13px", fontSize: 13 }}>
-                  {busyId === it.id ? "…" : "เผยแพร่"}
-                </button>
+                {img ? (
+                  <>
+                    <button className="btn" onClick={() => act(it.id, "publish", true)} disabled={busyId === it.id} style={{ padding: "7px 11px", fontSize: 12.5 }}>
+                      {busyId === it.id ? "…" : "เผยแพร่ 🌐"}
+                    </button>
+                    <button onClick={() => act(it.id, "publish", false)} disabled={busyId === it.id} style={{ padding: "7px 11px", fontSize: 12.5, borderRadius: 10, border: "1px solid var(--border)", background: "#fff", color: "var(--ink)", cursor: "pointer" }}>
+                      เก็บส่วนตัว 🔒
+                    </button>
+                  </>
+                ) : (
+                  <button className="btn" onClick={() => act(it.id, "publish")} disabled={busyId === it.id} style={{ padding: "7px 13px", fontSize: 13 }}>
+                    {busyId === it.id ? "…" : "เผยแพร่"}
+                  </button>
+                )}
                 <button onClick={() => act(it.id, "delete")} disabled={busyId === it.id} aria-label="ลบ" style={{ padding: "7px 10px", fontSize: 13, borderRadius: 10, border: "1px solid #e4c3c3", background: "#fff", color: "#c0392b", cursor: "pointer" }}>
                   ลบ
                 </button>
