@@ -57,11 +57,13 @@ npm run get-token
 1. https://developers.line.biz → สร้าง Provider → Channel แบบ **Messaging API**
 2. ก๊อป **Channel secret** → `LINE_CHANNEL_SECRET`
 3. ออก **Channel access token (long-lived)** → `LINE_CHANNEL_ACCESS_TOKEN`
-4. หา **userId ของคุณ**: ชั่วคราวให้ดู log ของ webhook (`event.source.userId`) แล้วเอาไปใส่ `LINE_OWNER_USER_ID`
-5. ตั้ง **Webhook URL** = `https://<โดเมน Vercel>/api/line/webhook` แล้วเปิด Use webhook
-6. ปิด auto-reply/greeting ใน LINE Official Account Manager
+4. ตั้ง **Webhook URL** = `https://<โดเมน Vercel>/api/line/webhook` แล้วเปิด Use webhook
+5. ปิด auto-reply/greeting ใน LINE Official Account Manager
+6. หา **userId ของคุณ**: ทักบอทแล้วพิมพ์ `/id` บอทจะตอบ userId กลับมา → ใส่ `LINE_OWNER_USER_ID` แล้ว redeploy (ก่อนใส่ บอทจะรับงานจากทุกคนชั่วคราว เพื่อให้ดึง id ได้)
 
-วิธีใช้ในแชต: ส่งรูป → เก็บเข้าโฟลเดอร์ `LINE_UPLOAD_FOLDER` · พิมพ์ `/โฟลเดอร์ ชื่อ` → สร้างโฟลเดอร์ใหม่
+วิธีใช้ในแชต:
+- ส่ง **รูป** → เก็บแบบ **ส่วนตัว** · ส่ง **ไฟล์เอกสาร** → เก็บแบบ **สาธารณะ** (ลงปลายทางปัจจุบัน)
+- `/หมวด` ดูหมวด + ปลายทาง · `/หมวด ชื่อ` ตั้งปลายทาง · `/โฟลเดอร์ ชื่อ` สร้าง+ตั้งปลายทาง · `/id` ดู userId
 
 ---
 
@@ -85,7 +87,7 @@ npm run dev
 ดูวิธีรัน/ต่อโมเดลใน `ai-service/README.md`
 
 ## หมายเหตุ / ก้าวต่อไป
-- รูปจาก LINE ตอนนี้ลงโฟลเดอร์กลางโฟลเดอร์เดียว ถ้าต้องการให้ "ส่งรูป → เลือกหมวดด้วยปุ่ม" ต้องเก็บ state ชั่วคราว (เช่น Vercel KV / Upstash) — ต่อยอดได้
+- LINE เลือกปลายทางได้ด้วยคำสั่ง `/หมวด` (เก็บ state บน appProperties ของโฟลเดอร์ inbox) ถ้าต้องการปุ่มเลือกแบบ Flex message ค่อยต่อยอดได้
 - การดาวน์โหลดสาธารณะวิ่งผ่าน Drive API ซึ่งมีโควต้าแบนด์วิดท์ต่อวัน ถ้าทราฟฟิกสูงควรเพิ่ม cache/CDN
 
 ## โครงสร้าง

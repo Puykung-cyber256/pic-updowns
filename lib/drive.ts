@@ -266,6 +266,29 @@ export async function isUploadWindowOpen(): Promise<boolean> {
 }
 
 /**
+ * The current destination folder for LINE uploads (set via a LINE command),
+ * stored on the inbox folder so it persists. null when none is set yet.
+ */
+export async function setLineTarget(folderId: string, name: string): Promise<void> {
+  const drive = getDrive();
+  const inbox = await getInboxFolderId();
+  await drive.files.update({
+    fileId: inbox,
+    requestBody: { appProperties: { lineTarget: folderId, lineTargetName: name } },
+    fields: "id",
+  });
+}
+
+export async function getLineTarget(): Promise<{ id: string; name: string } | null> {
+  const drive = getDrive();
+  const inbox = await getInboxFolderId();
+  const res = await drive.files.get({ fileId: inbox, fields: "appProperties" });
+  const id = res.data.appProperties?.lineTarget;
+  if (!id) return null;
+  return { id, name: res.data.appProperties?.lineTargetName || "" };
+}
+
+/**
  * All folder ids that belong to the app: the root and its descendants,
  * EXCLUDING the inbox subtree (so pending uploads never surface in search).
  * Capped in depth and count to stay cheap.
