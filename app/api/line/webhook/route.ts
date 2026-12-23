@@ -40,9 +40,8 @@ export async function POST(req: NextRequest) {
     } catch (e) {
       console.error("LINE event error:", e);
       if (event.replyToken) {
-        // TEMP debug: surface the real error text in chat while we troubleshoot.
         await lineReply(event.replyToken, [
-          { type: "text", text: "⚠️ error: " + ((e as Error).message || String(e)) },
+          { type: "text", text: "เกิดข้อผิดพลาด ลองใหม่อีกครั้งนะครับ 🙏" },
         ]);
       }
     }
@@ -86,16 +85,6 @@ async function handleEvent(event: LineEvent, ownerId?: string) {
   // Let the owner fetch their own userId during setup, before the gate below.
   if (msg.type === "text" && /^\/id$/i.test((msg.text || "").trim())) {
     await reply(`LINE userId ของคุณคือ:\n${userId || "(ไม่พบ)"}`);
-    return;
-  }
-
-  // TEMP debug: report the owner-gate state the live server actually sees.
-  if (msg.type === "text" && /^\/debug$/i.test((msg.text || "").trim())) {
-    await reply(
-      `you = ${userId || "(none)"}\n` +
-        `env = ${ownerId || "(ว่าง/ไม่ได้ตั้ง)"}\n` +
-        `match = ${!!ownerId && userId === ownerId}`
-    );
     return;
   }
 
