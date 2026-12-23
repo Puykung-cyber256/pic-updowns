@@ -29,7 +29,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  const ownerId = process.env.LINE_OWNER_USER_ID;
+  // trim guards against a stray space/newline pasted into the env value.
+  const ownerId = process.env.LINE_OWNER_USER_ID?.trim();
 
   for (const event of payload.events ?? []) {
     try {
