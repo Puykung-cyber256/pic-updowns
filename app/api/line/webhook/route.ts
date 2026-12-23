@@ -38,8 +38,9 @@ export async function POST(req: NextRequest) {
     } catch (e) {
       console.error("LINE event error:", e);
       if (event.replyToken) {
+        // TEMP debug: surface the real error text in chat while we troubleshoot.
         await lineReply(event.replyToken, [
-          { type: "text", text: "เกิดข้อผิดพลาด ลองใหม่อีกครั้งนะครับ 🙏" },
+          { type: "text", text: "⚠️ error: " + ((e as Error).message || String(e)) },
         ]);
       }
     }
